@@ -17,19 +17,34 @@ export class HelmExecError extends Error {
   }
 }
 
+interface RunHelmOptions {
+  /** Extra vars merged on top of process.env — never replaces it (that would drop PATH and break command resolution entirely). */
+  env?: Record<string, string>;
+  /** Piped to the child's stdin and closed before the call is awaited — see the ordering note below. */
+  input?: string;
+}
+
 /**
  * Runs `helm` with a fixed argv array — never a shell-interpolated string —
  * so nothing in `args` can be interpreted as shell syntax. Every call is
  * bounded by a timeout and output size cap since each request spawns a
  * process against user-controlled (if indirectly, via the engine) input.
  */
-async function runHelm(args: string[], cwd?: string): Promise<{ stdout: string; stderr: string }> {
+async function runHelm(args: string[], options: RunHelmOptions = {}): Promise<{ stdout: string; stderr: string }> {
   try {
-    const { stdout, stderr } = await execFileAsync("helm", args, {
+    const pending = execFileAsync("helm", args, {
       timeout: HELM_TIMEOUT_MS,
       maxBuffer: HELM_MAX_BUFFER,
-      cwd,
+      env: options.env ? { ...process.env, ...options.env } : undefined,
     });
+    // `execFileAsync`'s returned promise carries a synchronous `.child`
+    // pointing at the real ChildProcess. Writing to stdin must happen
+    // BEFORE awaiting — await first and `helm` blocks reading stdin until
+    // the timeout kills it, since it never sees EOF.
+    if (options.input !== undefined) {
+      pending.child.stdin?.end(options.input, "utf8");
+    }
+    const { stdout, stderr } = await pending;
     return { stdout, stderr };
   } catch (err) {
     const e = err as { stdout?: string; stderr?: string; message?: string; killed?: boolean; signal?: string };
@@ -90,4 +105,47 @@ export async function runHelmTemplate(
 
 export async function runHelmPackage(chartDir: string, destDir: string): Promise<{ stdout: string; stderr: string }> {
   return runHelm(["package", chartDir, "--destination", destDir]);
+}
+
+/**
+ * Logs into an OCI registry, with credentials isolated to
+ * `registryConfigPath` — a file inside the CALLER's own per-request temp
+ * dir, never Helm's default shared config location. Without this,
+ * concurrent requests from different users would race on (or leak into)
+ * the same on-disk registry credentials, since `helm registry login` isn't
+ * request-scoped the way chart generation already is. Both the explicit
+ * `--registry-config` flag and the `HELM_REGISTRY_CONFIG` env var point at
+ * the same isolated path — belt and suspenders.
+ *
+ * The token is piped via stdin (`--password-stdin`), never passed as a
+ * CLI argument, so it can't appear in process listings — same reasoning
+ * as `-f` vs `--set` above.
+ */
+export async function runHelmRegistryLogin(
+  registry: string,
+  username: string,
+  token: string,
+  registryConfigPath: string
+): Promise<void> {
+  await runHelm(
+    ["registry", "login", registry, "-u", username, "--password-stdin", "--registry-config", registryConfigPath],
+    { env: { HELM_REGISTRY_CONFIG: registryConfigPath }, input: token }
+  );
+}
+
+/** `ociRepo` is the destination prefix (e.g. `oci://ghcr.io/<username>`) — Helm appends `/<chartName>:<chartVersion>` from the packaged chart's own Chart.yaml. */
+export async function runHelmPush(
+  chartTgzPath: string,
+  ociRepo: string,
+  registryConfigPath: string
+): Promise<{ stdout: string; stderr: string }> {
+  return runHelm(["push", chartTgzPath, ociRepo, "--registry-config", registryConfigPath], {
+    env: { HELM_REGISTRY_CONFIG: registryConfigPath },
+  });
+}
+
+export async function runHelmRegistryLogout(registry: string, registryConfigPath: string): Promise<void> {
+  await runHelm(["registry", "logout", registry, "--registry-config", registryConfigPath], {
+    env: { HELM_REGISTRY_CONFIG: registryConfigPath },
+  });
 }

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { ChartOptionsInput, ConvertResponse, DockerfileInput } from "@/lib/api-types";
+import type { ChartOptionsInput, ConvertResponse, DockerfileInput, PublishResponse } from "@/lib/api-types";
 
 export type Step = "hero" | "input" | "processing" | "result";
 
@@ -32,6 +32,12 @@ interface ConverterState {
   selectedFile: SelectedFile | null;
   activeResultTab: ResultTab;
 
+  // GitHub push — in-memory only, never persisted (no localStorage/
+  // sessionStorage), gone on refresh. The username is never held
+  // client-side; the push always derives it server-side from the token.
+  githubToken: string | null;
+  publishResult: PublishResponse | null;
+
   // actions
   goToInput: () => void;
   goToHero: () => void;
@@ -47,6 +53,8 @@ interface ConverterState {
   setSelectedFile: (selection: SelectedFile | null) => void;
   setActiveResultTab: (tab: ResultTab) => void;
   clearError: () => void;
+  setGithubToken: (token: string | null) => void;
+  setPublishResult: (result: PublishResponse | null) => void;
 }
 
 const defaultOptions: ChartOptionsInput = {
@@ -70,6 +78,9 @@ export const useConverterStore = create<ConverterState>((set) => ({
 
   selectedFile: null,
   activeResultTab: "source",
+
+  githubToken: null,
+  publishResult: null,
 
   goToInput: () => set({ step: "input" }),
   goToHero: () => set({ step: "hero" }),
@@ -125,4 +136,7 @@ export const useConverterStore = create<ConverterState>((set) => ({
   setActiveResultTab: (tab) => set({ activeResultTab: tab }),
 
   clearError: () => set({ error: null }),
+
+  setGithubToken: (token) => set({ githubToken: token, publishResult: null }),
+  setPublishResult: (result) => set({ publishResult: result }),
 }));

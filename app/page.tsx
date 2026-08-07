@@ -15,21 +15,12 @@ export default function Page() {
 
   return (
     <AppShell>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={step}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={TRANSITION}
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {step === "hero" && <Hero />}
-          {step === "input" && <InputStep />}
-          {step === "processing" && <ProcessingState />}
-          {step === "result" && <ResultView />}
-        </motion.div>
-      </AnimatePresence>
+      <div className="flex min-h-0 flex-1 flex-col">
+        {step === "hero" && <Hero />}
+        {step === "input" && <InputStep />}
+        {step === "processing" && <ProcessingState />}
+        {step === "result" && <ResultView />}
+      </div>
     </AppShell>
   );
 }

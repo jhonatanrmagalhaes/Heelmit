@@ -61,6 +61,26 @@ function requireComposeOrDockerfiles(
   }
 }
 
+// OCI distribution spec repository-name component: lowercase alphanumeric,
+// separated by single dots/underscores/hyphens (or double underscores).
+const OCI_NAME_RE = /^[a-z0-9]+((\.|_|__|-+)[a-z0-9]+)*$/;
+
+/** Only relevant for the publish schema — `helm push` derives the OCI
+ * repository path from Chart.yaml's `name`, and OCI paths reject anything
+ * outside this charset. Reject upfront with a clear message rather than
+ * silently transforming the name, which would make the pushed reference
+ * diverge from what's shown elsewhere in the UI. */
+function requireOciSafeChartName(data: { options: { chartName: string } }, ctx: z.RefinementCtx) {
+  if (!OCI_NAME_RE.test(data.options.chartName)) {
+    ctx.addIssue({
+      code: "custom",
+      message:
+        "Chart name must be lowercase letters, numbers, dots, underscores, or hyphens to publish to GHCR — rename it in Chart options and reconvert.",
+      path: ["options", "chartName"],
+    });
+  }
+}
+
 export const convertRequestSchema = baseConvertSchema
   .superRefine(checkTotalSize)
   .superRefine(requireComposeOrDockerfiles);
@@ -70,5 +90,12 @@ export const downloadRequestSchema = baseConvertSchema
   .superRefine(checkTotalSize)
   .superRefine(requireComposeOrDockerfiles);
 
+export const publishRequestSchema = baseConvertSchema
+  .extend({ githubToken: z.string().min(1).max(255) })
+  .superRefine(checkTotalSize)
+  .superRefine(requireComposeOrDockerfiles)
+  .superRefine(requireOciSafeChartName);
+
 export type ConvertRequestParsed = z.infer<typeof convertRequestSchema>;
 export type DownloadRequestParsed = z.infer<typeof downloadRequestSchema>;
+export type PublishRequestParsed = z.infer<typeof publishRequestSchema>;

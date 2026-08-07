@@ -27,6 +27,18 @@ export interface DownloadRequest extends ConvertRequest {
   format: "tgz" | "zip";
 }
 
+export interface PublishRequest extends ConvertRequest {
+  /** Classic GitHub PAT, scoped `write:packages`. Used once per request to
+   * push to the caller's own GHCR namespace — never persisted server-side. */
+  githubToken: string;
+}
+
+export interface PublishResponse {
+  ociReference: string;
+  version: string;
+  installCommand: string;
+}
+
 export type ChartFileMap = Record<string, string>;
 
 export interface RenderedManifest {
@@ -76,6 +88,7 @@ export const API_ERROR_CODES = [
   "TOO_MANY_SERVICES",
   "HELM_NOT_AVAILABLE",
   "HELM_EXEC_ERROR",
+  "GITHUB_AUTH_ERROR",
   "RATE_LIMITED",
   "INTERNAL_ERROR",
 ] as const;

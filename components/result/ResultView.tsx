@@ -5,6 +5,7 @@ import { FileTree } from "@/components/result/FileTree";
 import { CodeViewer } from "@/components/result/CodeViewer";
 import { LintPanel } from "@/components/result/LintPanel";
 import { DeployCommands } from "@/components/result/DeployCommands";
+import { GithubPublish } from "@/components/result/GithubPublish";
 import { DownloadBar } from "@/components/result/DownloadBar";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -44,6 +45,7 @@ export function ResultView() {
           <div className="flex flex-col gap-4">
             <LintPanel />
             <DeployCommands />
+            <GithubPublish />
           </div>
         </div>
       </div>
