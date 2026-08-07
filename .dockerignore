@@ -1,0 +1,28 @@
+node_modules
+.next
+.git
+.gitignore
+
+# testing
+test-results
+playwright-report
+blob-report
+coverage
+e2e
+
+# docs / non-runtime
+*.md
+LICENSE
+img
+
+# tooling / local config
+.claude
+CLAUDE.md
+AGENTS.md
+.env*
+.vscode
+.idea
+
+Dockerfile
+docker-compose.yml
+.dockerignore
